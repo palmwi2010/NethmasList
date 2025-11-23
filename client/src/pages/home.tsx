@@ -44,11 +44,7 @@ export default function Home() {
 
   const createItemMutation = useMutation({
     mutationFn: async (item: { familyMemberId: string; itemName: string; notes: string | null }) => {
-      return apiRequest('/api/wishlist-items', {
-        method: 'POST',
-        body: JSON.stringify(item),
-        headers: { 'Content-Type': 'application/json' },
-      });
+      return apiRequest('POST', '/api/wishlist-items', item);
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['/api/wishlist-items'] });
@@ -57,11 +53,7 @@ export default function Home() {
 
   const updateItemMutation = useMutation({
     mutationFn: async ({ id, data }: { id: string; data: { itemName: string; notes: string | null } }) => {
-      return apiRequest(`/api/wishlist-items/${id}`, {
-        method: 'PATCH',
-        body: JSON.stringify(data),
-        headers: { 'Content-Type': 'application/json' },
-      });
+      return apiRequest('PATCH', `/api/wishlist-items/${id}`, data);
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['/api/wishlist-items'] });
@@ -70,9 +62,7 @@ export default function Home() {
 
   const deleteItemMutation = useMutation({
     mutationFn: async (id: string) => {
-      return apiRequest(`/api/wishlist-items/${id}`, {
-        method: 'DELETE',
-      });
+      return apiRequest('DELETE', `/api/wishlist-items/${id}`);
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['/api/wishlist-items'] });
