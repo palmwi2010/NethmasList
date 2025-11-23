@@ -1,8 +1,11 @@
 import { useState } from "react";
+import { useQuery, useMutation } from "@tanstack/react-query";
+import { queryClient, apiRequest } from "@/lib/queryClient";
 import Hero from "@/components/Hero";
 import HouseholdGroup from "@/components/HouseholdGroup";
 import WishlistView from "@/components/WishlistView";
 import Snowflakes from "@/components/Snowflakes";
+import type { FamilyMember, WishlistItem } from "@shared/schema";
 import womanPhoto1 from '@assets/generated_images/woman_portrait_placeholder.png';
 import manPhoto1 from '@assets/generated_images/man_portrait_placeholder.png';
 import youngBoyPhoto from '@assets/generated_images/young_boy_portrait.png';
@@ -10,107 +13,152 @@ import toddlerBoyPhoto from '@assets/generated_images/toddler_boy_portrait.png';
 import babyGirlPhoto from '@assets/generated_images/baby_girl_portrait.png';
 import babyBoyPhoto from '@assets/generated_images/baby_boy_portrait.png';
 
-interface WishlistItem {
-  id: string;
-  itemName: string;
-  notes?: string;
-}
-
-interface FamilyMember {
-  id: string;
-  name: string;
-  age?: number;
-  photoUrl: string;
-  isChild?: boolean;
-  householdId: string;
-}
+const photoMap: Record<string, string> = {
+  '1': womanPhoto1,
+  '2': manPhoto1,
+  '3': womanPhoto1,
+  '4': manPhoto1,
+  '5': youngBoyPhoto,
+  '6': toddlerBoyPhoto,
+  '7': babyGirlPhoto,
+  '8': womanPhoto1,
+  '9': manPhoto1,
+  '10': babyBoyPhoto,
+  '11': womanPhoto1,
+  '12': manPhoto1,
+  '13': babyBoyPhoto,
+  '14': manPhoto1,
+  '15': womanPhoto1,
+};
 
 export default function Home() {
   const [selectedMemberId, setSelectedMemberId] = useState<string | null>(null);
-  const [wishlists, setWishlists] = useState<Record<string, WishlistItem[]>>({});
 
-  const familyMembers: FamilyMember[] = [
-    { id: '1', name: 'Munch', photoUrl: womanPhoto1, householdId: 'munch-david' },
-    { id: '2', name: 'David', photoUrl: manPhoto1, householdId: 'munch-david' },
-    { id: '3', name: 'Emily', photoUrl: womanPhoto1, householdId: 'emily-harvey' },
-    { id: '4', name: 'Harvey', photoUrl: manPhoto1, householdId: 'emily-harvey' },
-    { id: '5', name: 'Bertie', age: 4, photoUrl: youngBoyPhoto, isChild: true, householdId: 'emily-harvey' },
-    { id: '6', name: 'Hector', age: 3, photoUrl: toddlerBoyPhoto, isChild: true, householdId: 'emily-harvey' },
-    { id: '7', name: 'Annie', age: 1, photoUrl: babyGirlPhoto, isChild: true, householdId: 'emily-harvey' },
-    { id: '8', name: 'Jo', photoUrl: womanPhoto1, householdId: 'jo-joss' },
-    { id: '9', name: 'Joss', photoUrl: manPhoto1, householdId: 'jo-joss' },
-    { id: '10', name: 'Jimmy', age: 6, photoUrl: babyBoyPhoto, isChild: true, householdId: 'jo-joss' },
-    { id: '11', name: 'Alice', photoUrl: womanPhoto1, householdId: 'alice-dan' },
-    { id: '12', name: 'Dan', photoUrl: manPhoto1, householdId: 'alice-dan' },
-    { id: '13', name: 'Digby', age: 1, photoUrl: babyBoyPhoto, isChild: true, householdId: 'alice-dan' },
-    { id: '14', name: 'Will', photoUrl: manPhoto1, householdId: 'will-daisy' },
-    { id: '15', name: 'Daisy', photoUrl: womanPhoto1, householdId: 'will-daisy' },
-  ];
+  const { data: familyMembers = [], isLoading: loadingMembers } = useQuery<FamilyMember[]>({
+    queryKey: ['/api/family-members'],
+  });
 
-  const households = [
-    {
-      id: 'munch-david',
-      name: 'Munch & David',
-      parents: familyMembers.filter(m => ['1', '2'].includes(m.id)),
-      children: [],
+  const { data: wishlistItems = [], isLoading: loadingItems } = useQuery<WishlistItem[]>({
+    queryKey: ['/api/wishlist-items'],
+  });
+
+  const createItemMutation = useMutation({
+    mutationFn: async (item: { familyMemberId: string; itemName: string; notes: string | null }) => {
+      return apiRequest('/api/wishlist-items', {
+        method: 'POST',
+        body: JSON.stringify(item),
+        headers: { 'Content-Type': 'application/json' },
+      });
     },
-    {
-      id: 'emily-harvey',
-      name: 'Emily & Harvey',
-      parents: familyMembers.filter(m => ['3', '4'].includes(m.id)),
-      children: familyMembers.filter(m => ['5', '6', '7'].includes(m.id)),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['/api/wishlist-items'] });
     },
-    {
-      id: 'jo-joss',
-      name: 'Jo & Joss',
-      parents: familyMembers.filter(m => ['8', '9'].includes(m.id)),
-      children: familyMembers.filter(m => ['10'].includes(m.id)),
+  });
+
+  const updateItemMutation = useMutation({
+    mutationFn: async ({ id, data }: { id: string; data: { itemName: string; notes: string | null } }) => {
+      return apiRequest(`/api/wishlist-items/${id}`, {
+        method: 'PATCH',
+        body: JSON.stringify(data),
+        headers: { 'Content-Type': 'application/json' },
+      });
     },
-    {
-      id: 'alice-dan',
-      name: 'Alice & Dan',
-      parents: familyMembers.filter(m => ['11', '12'].includes(m.id)),
-      children: familyMembers.filter(m => ['13'].includes(m.id)),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['/api/wishlist-items'] });
     },
-    {
-      id: 'will-daisy',
-      name: 'Will & Daisy',
-      parents: familyMembers.filter(m => ['14', '15'].includes(m.id)),
-      children: [],
+  });
+
+  const deleteItemMutation = useMutation({
+    mutationFn: async (id: string) => {
+      return apiRequest(`/api/wishlist-items/${id}`, {
+        method: 'DELETE',
+      });
     },
-  ];
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['/api/wishlist-items'] });
+    },
+  });
 
   const selectedMember = selectedMemberId
     ? familyMembers.find(m => m.id === selectedMemberId)
     : null;
 
-  const handleAddItem = (memberId: string, itemName: string, notes?: string) => {
-    const newItem: WishlistItem = {
-      id: Date.now().toString(),
-      itemName,
-      notes,
-    };
-    setWishlists(prev => ({
-      ...prev,
-      [memberId]: [...(prev[memberId] || []), newItem],
+  const selectedMemberItems = selectedMemberId
+    ? wishlistItems.filter(item => item.familyMemberId === selectedMemberId)
+    : [];
+
+  const households = [
+    {
+      id: 'munch-david',
+      name: 'Munch & David',
+    },
+    {
+      id: 'emily-harvey',
+      name: 'Emily & Harvey',
+    },
+    {
+      id: 'jo-joss',
+      name: 'Jo & Joss',
+    },
+    {
+      id: 'alice-dan',
+      name: 'Alice & Dan',
+    },
+    {
+      id: 'will-daisy',
+      name: 'Will & Daisy',
+    },
+  ];
+
+  const getHouseholdData = (householdId: string) => {
+    const members = familyMembers.filter(m => m.householdId === householdId);
+    const parents = members.filter(m => m.role === 'adult').map(m => ({
+      id: m.id,
+      name: m.name,
+      age: m.age ?? undefined,
+      photoUrl: photoMap[m.id] || womanPhoto1,
     }));
+    const children = members.filter(m => m.role === 'child').map(m => ({
+      id: m.id,
+      name: m.name,
+      age: m.age ?? undefined,
+      photoUrl: photoMap[m.id] || youngBoyPhoto,
+      isChild: true,
+    }));
+    return { parents, children };
   };
 
-  const handleUpdateItem = (memberId: string, itemId: string, itemName: string, notes?: string) => {
-    setWishlists(prev => ({
-      ...prev,
-      [memberId]: (prev[memberId] || []).map(item =>
-        item.id === itemId ? { ...item, itemName, notes } : item
-      ),
-    }));
+  const handleAddItem = (itemName: string, notes?: string) => {
+    if (selectedMemberId) {
+      createItemMutation.mutate({
+        familyMemberId: selectedMemberId,
+        itemName,
+        notes: notes || null,
+      });
+    }
   };
 
-  const handleDeleteItem = (memberId: string, itemId: string) => {
-    setWishlists(prev => ({
-      ...prev,
-      [memberId]: (prev[memberId] || []).filter(item => item.id !== itemId),
-    }));
+  const handleUpdateItem = (id: string, itemName: string, notes?: string) => {
+    updateItemMutation.mutate({
+      id,
+      data: { itemName, notes: notes || null },
+    });
   };
+
+  const handleDeleteItem = (id: string) => {
+    deleteItemMutation.mutate(id);
+  };
+
+  if (loadingMembers || loadingItems) {
+    return (
+      <div className="min-h-screen bg-background flex items-center justify-center">
+        <div className="text-center">
+          <div className="text-2xl font-display mb-2">Loading Nethmas...</div>
+          <div className="text-muted-foreground">Preparing your Christmas wishlists</div>
+        </div>
+      </div>
+    );
+  }
 
   if (selectedMember) {
     return (
@@ -119,12 +167,16 @@ export default function Home() {
         <div className="container mx-auto px-4 py-8">
           <WishlistView
             memberName={selectedMember.name}
-            memberPhoto={selectedMember.photoUrl}
-            items={wishlists[selectedMember.id] || []}
+            memberPhoto={photoMap[selectedMember.id] || womanPhoto1}
+            items={selectedMemberItems.map(item => ({
+              id: item.id,
+              itemName: item.itemName,
+              notes: item.notes ?? undefined,
+            }))}
             onBack={() => setSelectedMemberId(null)}
-            onAddItem={(name, notes) => handleAddItem(selectedMember.id, name, notes)}
-            onUpdateItem={(id, name, notes) => handleUpdateItem(selectedMember.id, id, name, notes)}
-            onDeleteItem={(id) => handleDeleteItem(selectedMember.id, id)}
+            onAddItem={handleAddItem}
+            onUpdateItem={handleUpdateItem}
+            onDeleteItem={handleDeleteItem}
           />
         </div>
       </div>
@@ -147,15 +199,18 @@ export default function Home() {
         </div>
 
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 max-w-6xl mx-auto">
-          {households.map((household) => (
-            <HouseholdGroup
-              key={household.id}
-              householdName={household.name}
-              parents={household.parents}
-              children={household.children}
-              onMemberClick={setSelectedMemberId}
-            />
-          ))}
+          {households.map((household) => {
+            const { parents, children } = getHouseholdData(household.id);
+            return (
+              <HouseholdGroup
+                key={household.id}
+                householdName={household.name}
+                parents={parents}
+                children={children}
+                onMemberClick={setSelectedMemberId}
+              />
+            );
+          })}
         </div>
       </div>
 

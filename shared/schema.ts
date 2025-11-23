@@ -1,33 +1,21 @@
-import { sql } from "drizzle-orm";
-import { pgTable, text, varchar, integer } from "drizzle-orm/pg-core";
 import { createInsertSchema } from "drizzle-zod";
 import { z } from "zod";
 
-export const familyMembers = pgTable("family_members", {
-  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
-  name: text("name").notNull(),
-  age: integer("age"),
-  role: text("role").notNull(),
-  householdId: varchar("household_id").notNull(),
-  parentId: varchar("parent_id"),
+export const insertFamilyMemberSchema = z.object({
+  name: z.string(),
+  age: z.number().nullable(),
+  role: z.string(),
+  householdId: z.string(),
+  parentId: z.string().nullable(),
 });
 
-export const wishlistItems = pgTable("wishlist_items", {
-  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
-  familyMemberId: varchar("family_member_id").notNull(),
-  itemName: text("item_name").notNull(),
-  notes: text("notes"),
-});
-
-export const insertFamilyMemberSchema = createInsertSchema(familyMembers).omit({
-  id: true,
-});
-
-export const insertWishlistItemSchema = createInsertSchema(wishlistItems).omit({
-  id: true,
+export const insertWishlistItemSchema = z.object({
+  familyMemberId: z.string(),
+  itemName: z.string(),
+  notes: z.string().nullable(),
 });
 
 export type InsertFamilyMember = z.infer<typeof insertFamilyMemberSchema>;
-export type FamilyMember = typeof familyMembers.$inferSelect;
+export type FamilyMember = InsertFamilyMember & { id: string };
 export type InsertWishlistItem = z.infer<typeof insertWishlistItemSchema>;
-export type WishlistItem = typeof wishlistItems.$inferSelect;
+export type WishlistItem = InsertWishlistItem & { id: string };
